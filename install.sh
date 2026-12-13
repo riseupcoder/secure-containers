@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 readonly ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly MAX_PARALLEL_JOBS=3
+readonly MAX_PARALLEL_JOBS=2
 
 source "$ROOT_DIR/lib/common.sh"
 source "$ROOT_DIR/lib/logging.sh"

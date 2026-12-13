@@ -3,7 +3,7 @@ foot -e podman run --rm -it \
   --cap-drop=ALL \
   --security-opt no-new-privileges \
   --cpus 2 \
-  --memory 500M \
+  --memory 100M \
   -v $HOME/.containers/.git:/home/user/:rw,Z \
   --userns=keep-id \
   github sh 

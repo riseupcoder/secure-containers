@@ -8,7 +8,7 @@ readonly DEV_IMAGES=(
     "$DEV_DIR/jetbrains/Containerfile-idea:idea"
     "$DEV_DIR/yaak/Containerfile-tester:tester"
     "$DEV_DIR/neovim/Containerfile-database:nvim-database"
-    "$DEV_DIR/neovim/Containerfile-c:nvim-c"
+#    "$DEV_DIR/neovim/Containerfile-c:nvim-c"
 #    "$DEV_DIR/neovim/Containerfile-springboot:nvim-spring"
 #    "$DEV_DIR/tmux/Containerfile-tmux:tmux-container"
 )
@@ -28,7 +28,7 @@ setup_dev_images() {
 }
 
 setup_dev_networks() {
-    podman network create springboot-net
+    podman network create --ignore springboot-net
 }
 
 setup_dev_dirs() {
@@ -43,7 +43,7 @@ setup_dev_dirs() {
 
     # neovim
     mkdir -p "$CDIR/.nvim-database"/.{cache,local,config} "$CDIR/.nvim-database/sql"
-    mkdir -p "$CDIR/.nvim-c"/.{cache,local,config} "$CDIR/.nvim-c/projects"
+    # mkdir -p "$CDIR/.nvim-c"/.{cache,local,config} "$CDIR/.nvim-c/projects"
 
     # tmux
     #  mkdir -p "$CDIR/.tmux"/.{cache,local/bin,m2,gradle,config/tmux}
@@ -55,9 +55,9 @@ setup_dev_dirs() {
 
 install_dev_bins() {
     install -m 700 "$DEV_DIR/neovim/bin/sql-nvim.sh" "$LOCAL_BIN"
-    install -m 700 "$DEV_DIR/neovim/bin/nvim-c.sh" "$LOCAL_BIN"
     install -m 700 "$DEV_DIR/jetbrains/bin/idea.sh" "$LOCAL_BIN"
     install -m 700 "$DEV_DIR/yaak/bin/tester.sh" "$LOCAL_BIN"
+  #  install -m 700 "$DEV_DIR/neovim/bin/nvim-c.sh" "$LOCAL_BIN"
   #  install -m 700 "$DEV_DIR/neovim/bin/springboot-nvim.sh" "$LOCAL_BIN"
   #  install -m 700 "$DEV_DIR/tmux/bin/tmux-container.sh" "$LOCAL_BIN"
 }
@@ -68,9 +68,9 @@ setup_dev_config() {
     install -m 400 "$DEV_DIR/jetbrains/config/ideavimrc" "$IDEA_DIR/.ideavimrc"
 
     # tmux
-  #  install -m 400 "$DEV_DIR/tmux/config/tmux.conf" "$CDIR/.tmux/.config/tmux"
+    # install -m 400 "$DEV_DIR/tmux/config/tmux.conf" "$CDIR/.tmux/.config/tmux"
 
-  #  echo "org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=128m" | tee "$CDIR/.tmux/.gradle/gradle.properties"
+    # echo "org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=128m" | tee "$CDIR/.tmux/.gradle/gradle.properties"
 
  #   install -m 700 "$DEV_DIR/tmux/bin/project-picker.sh" "$CDIR/.tmux/.local/bin/"
  #   install -m 700 "$DEV_DIR/tmux/bin/run-service.sh" "$CDIR/.tmux/.local/bin/"

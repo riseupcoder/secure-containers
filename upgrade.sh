@@ -1,25 +1,40 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
 readonly ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly MAX_PARALLEL_JOBS=3
+export ROOT_DIR
+
+readonly MAX_PARALLEL_JOBS=2
 
 readonly UPGRADE_SCRIPTS=(
-    development/upgrade.sh
-    reading/upgrade.sh
-    internet/browser/upgrade.sh
-    multimedia/upgrade.sh
-    security/upgrade.sh
-    productivity/upgrade.sh
-    utilities/upgrade.sh
+    "development/upgrade.sh"
+    "reading/upgrade.sh"
+    "internet/browser/upgrade.sh"
+    "multimedia/upgrade.sh"
+    "security/upgrade.sh"
+    "productivity/upgrade.sh"
+    "utilities/upgrade.sh"
 )
 
 declare -A JOBS=()
-failed=0
+
+LOG_DIR=$(mktemp -d "${TMPDIR:-/tmp}/upgrade.XXXXXX")
+trap 'rm -rf -- "$LOG_DIR"' EXIT
+
+validate_upgrade_scripts() {
+    local script
+
+    for script in "${UPGRADE_SCRIPTS[@]}"; do
+        [[ -f "$ROOT_DIR/$script" ]] || {
+            echo "ERROR: Upgrade script not found: $script" >&2
+            return 1
+        }
+    done
+}
 
 wait_for_job() {
-    local pid="" status=0 script
+    local pid="" status=0 script log_file
 
     if wait -n -p pid "${!JOBS[@]}"; then
         status=0
@@ -27,7 +42,7 @@ wait_for_job() {
         status=$?
     fi
 
-    if [[ -z "${pid:-}" ]]; then
+    if [[ -z "${pid:-}" || -z "${JOBS[$pid]+present}" ]]; then
         echo "ERROR: Could not identify completed upgrade job" >&2
         return 1
     fi
@@ -35,38 +50,57 @@ wait_for_job() {
     script="${JOBS[$pid]}"
     unset 'JOBS[$pid]'
 
+    log_file="$LOG_DIR/${script//\//_}.log"
+
     if ((status != 0)); then
-        echo "FAILED (exit $status): $script" >&2
+        echo "ERROR: $script failed (exit $status)" >&2
+        cat -- "$log_file" >&2
         return 1
     fi
 
-    echo "Completed: $script"
+    echo "SUCCESS: $script completed"
 }
 
-for script in "${UPGRADE_SCRIPTS[@]}"; do
-    if [[ ! -f "$ROOT_DIR/$script" ]]; then
-        echo "ERROR: Upgrade script not found: $script" >&2
-        failed=1
-        continue
-    fi
+run_parallel_upgrades() {
+    local script pid failed=0
 
-    echo "Starting: $script"
+    validate_upgrade_scripts || return 1
 
-    bash "$ROOT_DIR/$script" &
-    JOBS["$!"]="$script"
+    for script in "${UPGRADE_SCRIPTS[@]}"; do
+        echo "Starting: $script"
 
-    if ((${#JOBS[@]} >= MAX_PARALLEL_JOBS)); then
+        bash "$ROOT_DIR/$script" 2>&1 |
+           tee "$LOG_DIR/${script//\//_}.log" &
+
+        pid=$!
+        JOBS["$pid"]="$script"
+
+        if ((${#JOBS[@]} >= MAX_PARALLEL_JOBS)); then
+            wait_for_job || failed=1
+        fi
+    done
+
+    while ((${#JOBS[@]})); do
         wait_for_job || failed=1
+    done
+
+    ((failed == 0)) || {
+        echo "ERROR: One or more upgrades failed" >&2
+        return 1
+    }
+}
+
+main() {
+
+    if ((BASH_VERSINFO[0] < 5 ||
+         (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1))); then
+        echo "ERROR: Bash 5.1 or newer is required" >&2
+        return 1
     fi
-done
 
-while ((${#JOBS[@]} > 0)); do
-    wait_for_job || failed=1
-done
+    run_parallel_upgrades || return 1
 
-if ((failed)); then
-    echo "One or more upgrades failed." >&2
-    exit 1
-fi
+    echo "SUCCESS: All upgrades completed successfully"
+}
 
-echo "All upgrades completed successfully."
+main "$@"

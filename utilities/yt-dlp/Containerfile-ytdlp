@@ -1,0 +1,38 @@
+FROM fedora-minimal:latest
+
+ARG UID=1000
+ARG GID=1000
+
+RUN curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux \
+    -o /usr/local/bin/yt-dlp && chmod +x /usr/local/bin/yt-dlp
+
+RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
+
+RUN microdnf update -y && \
+    microdnf install -y ffmpeg nodejs26 && \
+    microdnf clean all
+
+# Upgrade packages
+ARG CACHE_BUST=1
+RUN microdnf update -y && \
+    microdnf upgrade -y && \
+    microdnf clean all
+
+RUN printf '%s\n' \
+    "--js-runtimes node" \
+    "--format bestvideo[height<=1080]+bestaudio/best[height<=1080]" \
+    "--merge-output-format mp4" \
+    "--write-subs" \
+    "--write-auto-subs" \
+    "--sub-langs en" \
+    "--embed-subs" \
+    "--compat-options no-keep-subs" \
+    > /etc/yt-dlp.conf
+
+RUN groupadd -g "$GID" user \
+    && useradd -m -u "$UID" -g "$GID" -s /usr/sbin/nologin user
+
+USER "$UID:$GID"
+WORKDIR /home/user
+
+ENTRYPOINT ["/bin/sh", "-c", "read -p 'Youtube URL: ' u && yt-dlp \"$u\" && read -p 'Done. Press Enter to exit...' _"]   

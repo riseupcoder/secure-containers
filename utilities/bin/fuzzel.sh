@@ -1,7 +1,7 @@
 #!/bin/bash
 
 podman stop -t 2 fuzzel 2>/dev/null
-# podman rm fuzzel 2>/dev/null
+podman rm fuzzel 2>/dev/null
 
 apps=$(ls "$HOME/.local/bin/" | sed 's/\.sh$//')
 

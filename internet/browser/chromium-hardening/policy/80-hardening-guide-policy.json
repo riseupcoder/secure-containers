@@ -24,8 +24,6 @@
     "DesktopSharingHubEnabled": false,
     "DevToolsGenAiSettings": 2,
     "Disable3DAPIs": true,
-    "DnsOverHttpsMode": "secure",
-    "DnsOverHttpsTemplates": "https://dns.quad9.net/dns-query",
     "EnableMediaRouter": false,
     "ExtensionAllowedTypes": [
         "extension",
