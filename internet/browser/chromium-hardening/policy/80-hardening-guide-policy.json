@@ -2,9 +2,12 @@
     "AIModeSettings": 1,
     "AlternateErrorPagesEnabled": false,
     "AudioSandboxEnabled": true,
-    "AutofillAddressEnabled": false,
-    "AutofillCreditCardEnabled": false,
-    "AutofillPredictionSettings": 2,
+    "AutofillSettings": [
+      {
+        "url_pattern": "*",
+        "blocked_types": ["all"]
+      }
+    ],
     "AutomatedPasswordChangeSettings": 2,
     "BackgroundModeEnabled": false,
     "BlockExternalExtensions": true,
@@ -37,7 +40,6 @@
     "ExtensionInstallBlocklist": [
         "*"
     ],
-    "GeminiActOnWebSettings": 1,
     "GeminiSettings": 1,
     "GenAILocalFoundationalModelSettings": 1,
     "GoogleSearchSidePanelEnabled": false,
@@ -63,7 +65,6 @@
     "RemoteAccessHostFirewallTraversal": false,
     "RemoteDebuggingAllowed": false,
     "SafeBrowsingDeepScanningEnabled": false,
-    "SafeBrowsingExtendedReportingEnabled": false,
     "SafeBrowsingProtectionLevel": 0,
     "SafeBrowsingSurveysEnabled": false,
     "SearchContentSharingSettings": 1,
@@ -114,17 +115,19 @@
     "ChromeSuggestionsSettings": 1,
     "ThirdPartyAiChatSettings": 1,
     "VoiceTypingSettings": 2,
-    "GeminiSparkSettings": 1,
+    "GeminiActOnWebSettings": 1,
+    "GeminiChromeFileUploadSettings": 1,
     "DefaultClipboardSetting": 2,
     "DefaultFileSystemReadGuardSetting": 2,
     "DefaultFileSystemWriteGuardSetting": 2,
     "DefaultIdleDetectionSetting": 2, 
     "DefaultInsecureContentSetting": 2,
     "DefaultJavaScriptJitSetting": 2,
+    "DefaultMediaStreamSetting": 2,
+    "DefaultNotificationsSetting": 2,
     "DefaultJavaScriptOptimizerSetting": 2,
     "DefaultLocalFontsSetting": 2,
     "DefaultPopupsSetting": 2,
-    "DefaultSensorsSetting": 2,
     "DefaultSerialGuardSetting": 2,
     "DefaultWebBluetoothGuardSetting": 2,
     "DefaultWebHidGuardSetting": 2,
