@@ -3,68 +3,86 @@ FROM fedora-minimal:latest AS builder
 
 RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
 
-# Install build-time dependencies
-RUN microdnf install -y tar curl xz gnupg2 &&  microdnf clean all
+RUN microdnf update -y && \
+    microdnf install -y tar curl xz gnupg2 && \
+    microdnf clean all
 
-# Create non-root user
-ARG UID=1000
-ARG GID=1000
+WORKDIR /tmp
 
-RUN groupadd -g "$GID" user \
-    && useradd -m -u "$UID" -g "$GID" user
+# Download latest stable Tor Browser, verify and extract
+RUN <<'EOF'
+set -eu
 
-USER user
-WORKDIR /home/user
+INDEX_URL="https://dist.torproject.org/torbrowser/"
 
-# Download, Verify (Official WKD method), and Extract
-RUN VERSION=$(curl -fsSL https://dist.torproject.org/torbrowser/ | grep -oE 'href="[0-9]+\.[0-9]+\.[0-9]+/' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1) && \
-    BASE_URL="https://dist.torproject.org/torbrowser/${VERSION}" && \
-    FILE="tor-browser-linux-x86_64-${VERSION}.tar.xz" && \
-    echo "Downloading Tor Browser ${VERSION}..." && \
-    curl -fLO "${BASE_URL}/${FILE}" && \
-    curl -fLO "${BASE_URL}/${FILE}.asc" && \
-    echo "Fetching signing key..." && \
-    gpg --auto-key-locate nodefault,wkd --locate-keys torbrowser@torproject.org && \
-    gpg --output ./tor.keyring --export 0xEF6E286DDA85EA2A4BA7DE684E2C6E8793298290 && \
-    echo "Verifying signature..." && \
-    if gpgv --keyring ./tor.keyring "${FILE}.asc" "${FILE}"; then \
-        echo "Signature valid. Extracting..." && \
-        tar -xf "${FILE}" && \
-        rm -f "${FILE}" "${FILE}.asc" ./tor.keyring; \
-    else \
-        echo "CRITICAL: Signature verification FAILED! Aborting build." && \
-        exit 1; \
-    fi
+VERSION=$(curl -fsSL "$INDEX_URL" \
+    | grep -oE 'href="[0-9]+\.[0-9]+\.[0-9]+/' \
+    | cut -d '"' -f 2 \
+    | tr -d '/' \
+    | sort -V \
+    | tail -n 1)
+
+test -n "$VERSION"
+echo "Latest stable Tor Browser: $VERSION"
+
+BASE_URL="${INDEX_URL}${VERSION}"
+FILE="tor-browser-linux-x86_64-${VERSION}.tar.xz"
+GNUPGHOME="/tmp/.gnupg"
+
+mkdir -m 700 "$GNUPGHOME"
+
+echo "Downloading Tor Browser..."
+curl -fL --retry 3 -o "$FILE" "${BASE_URL}/${FILE}"
+curl -fL --retry 3 -o "${FILE}.asc" "${BASE_URL}/${FILE}.asc"
+
+echo "Fetching Tor Developers signing key..."
+gpg --homedir "$GNUPGHOME" \
+    --auto-key-locate nodefault,wkd \
+    --locate-keys torbrowser@torproject.org
+
+gpg --homedir "$GNUPGHOME" \
+    --output ./tor.keyring \
+    --export torbrowser@torproject.org
+
+test -s ./tor.keyring
+
+echo "Verifying signature..."
+gpgv --keyring ./tor.keyring "${FILE}.asc" "$FILE"
+
+echo "Extracting verified archive..."
+tar -xf "$FILE"
+
+rm -rf "$GNUPGHOME" ./tor.keyring "$FILE" "${FILE}.asc"
+EOF
 
 # Stage 2: Runtime
-# Fresh minimal image containing ONLY the extracted browser and runtime libs
 FROM fedora-minimal:latest
+
+ARG UID=1000
+ARG GID=1000
 
 RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
 
-# Install ONLY runtime GUI dependencies
-RUN microdnf install -y  \
-    mesa-dri-drivers libavcodec-free pipewire mesa-libEGL gtk3 && \
-    microdnf clean all
-
-# Upgrade packages
-ARG CACHE_BUST=1
 RUN microdnf update -y && \
-    microdnf upgrade -y && \
+    microdnf install -y mesa-dri-drivers mesa-libEGL libavcodec-free pipewire-libs \
+      file libwayland-egl gtk3  && \
     microdnf clean all
 
 # Create non-root user
-ARG UID=1000
-ARG GID=1000
-
 RUN groupadd -g "$GID" user \
     && useradd -m -u "$UID" -g "$GID" user
 
-COPY --from=builder --chown=user:user /home/user/tor-browser /home/user/tor-browser
+# Copy browser installation
+COPY --from=builder --chown=user:user \
+    /tmp/tor-browser /opt/tor-browser
 
-RUN printf '#!/bin/sh\necho "bwrap: setting up uid map: Permission denied" >&2\nexit 1\n' > /usr/bin/bwrap && chmod +x /usr/bin/bwrap
+# Mark installation as packaged
+RUN touch /opt/tor-browser/Browser/is-packaged-app \
+    && chown user:user /opt/tor-browser/Browser/is-packaged-app
+
+ENV HOME=/home/user
 
 USER user
-WORKDIR /home/user
+WORKDIR /opt/tor-browser
 
-CMD [ "sh", "-c", "env && /home/user/tor-browser/Browser/start-tor-browser" ]
+CMD [ "sh", "-c", "env && /opt/tor-browser/Browser/start-tor-browser" ]

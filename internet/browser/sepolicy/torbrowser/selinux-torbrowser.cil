@@ -1,0 +1,46 @@
+(block selinux-torbrowser
+    (blockinherit container)
+
+    ;; process
+    (allow process torbrowser_data_t ( dir ( add_name create getattr open read remove_name rmdir search setattr write watch ))) 
+
+    (allow process torbrowser_data_t ( file ( append create getattr lock map open read rename setattr unlink write link ))) 
+
+    (allow process torbrowser_data_t ( lnk_file ( create read unlink )))
+ 
+    ;; user_t
+    (allow user_t torbrowser_data_t ( dir ( add_name create getattr open read remove_name rmdir search setattr write ))) 
+
+    (allow user_t torbrowser_data_t ( file ( append create getattr map open read rename setattr unlink write ))) 
+
+    (allow user_t torbrowser_data_t ( lnk_file ( unlink )))
+
+    ;; audio
+    (allow process user_tmp_t (sock_file ( write )))
+
+    (allow process user_t ( unix_stream_socket ( connectto )))
+  
+    ;; network
+    (allow process tor_port_t ( tcp_socket ( name_connect name_bind )))
+
+    (allow process node_t ( tcp_socket ( node_bind )))
+
+    (allow process self ( tcp_socket ( listen )))
+
+    ;; ptrace
+    (dontaudit process self ( cap_userns ( sys_ptrace )))
+    
+    (dontaudit process self ( netlink_route_socket ( nlmsg_write )))
+
+    ;; private tmpfs
+    (type torbrowser_tmpfs_t)
+ 
+    (call gui_tmpfs_access ( process torbrowser_tmpfs_t ))
+
+    (allow process torbrowser_tmpfs_t ( file ( read getattr write map )))
+
+    ;; wayland
+    (typeattributeset wayland_client (process))
+
+    (call restrict_data_access(torbrowser_data_t process restricted_torbrowser))
+)

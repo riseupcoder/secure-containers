@@ -1,0 +1,4 @@
+policy_module(torbrowser_data, 1.0)
+
+type torbrowser_data_t;
+files_type(torbrowser_data_t)
