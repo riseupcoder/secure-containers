@@ -3,16 +3,15 @@ FROM fedora-minimal:latest
 ARG UID=1000
 ARG GID=1000
 
+RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
+
 RUN curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux \
     -o /usr/local/bin/yt-dlp && chmod +x /usr/local/bin/yt-dlp
 
-RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
-
 RUN microdnf update -y && \
-    microdnf install -y ffmpeg nodejs26 && \
+    microdnf install -y ffmpeg nodejs26 tor torsocks curl && \
     microdnf clean all
 
-# Upgrade packages
 ARG CACHE_BUST=1
 RUN microdnf update -y && \
     microdnf upgrade -y && \
@@ -29,10 +28,57 @@ RUN printf '%s\n' \
     "--compat-options no-keep-subs" \
     > /etc/yt-dlp.conf
 
+RUN echo "SocksPort 127.0.0.1:9050" > /etc/tor/torrc   
+
+COPY <<'EOF' /usr/local/bin/yt-downloader
+#!/bin/sh
+
+echo "1) Direct download"
+echo "2) Download via Tor"
+echo "3) Reset guard node"
+read -p "Choose option: " choice
+
+case "$choice" in
+  1)
+    read -p "Youtube URL: " u
+    yt-dlp "$u"
+    ;;
+  2)
+    read -p "Youtube URL: " u
+    tor --DataDirectory /home/user/.tor > /tmp/tor.log 2>&1 &
+    TOR_PID=$!
+    echo "Waiting for Tor to bootstrap..."
+    for i in $(seq 1 60); do
+        grep -q "100%" /tmp/tor.log && break
+        sleep 1
+    done
+    if grep -q "100%" /tmp/tor.log; then
+        echo "Tor check successful — you are now connected to Tor."
+    else
+        echo "WARNING: Tor bootstrap timed out (60s)"
+    fi
+    torsocks yt-dlp "$u"
+    kill $TOR_PID 2>/dev/null
+    ;;
+  3)
+    rm -rf /home/user/.tor
+    echo "Tor data wiped. Next start picks a fresh guard."
+    ;;
+  *)
+    echo "Invalid choice"
+    ;;
+esac
+
+read -p "Done. Press Enter to exit..." _
+EOF
+
+RUN chmod +x /usr/local/bin/yt-downloader
+
 RUN groupadd -g "$GID" user \
-    && useradd -m -u "$UID" -g "$GID" -s /usr/sbin/nologin user
+    && useradd -m -u "$UID" -g "$GID" -s /usr/sbin/nologin user \
+    && chown -R user:user /home/user
 
 USER "$UID:$GID"
 WORKDIR /home/user
 
-ENTRYPOINT ["/bin/sh", "-c", "read -p 'Youtube URL: ' u && yt-dlp \"$u\" && read -p 'Done. Press Enter to exit...' _"]   
+ENTRYPOINT ["yt-downloader"]
