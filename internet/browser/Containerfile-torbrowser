@@ -72,6 +72,8 @@ RUN microdnf update -y && \
 RUN groupadd -g "$GID" user \
     && useradd -m -u "$UID" -g "$GID" user
 
+RUN printf '#!/bin/sh\necho "bwrap: setting up uid map: Permission denied" >&2\nexit 1\n' > /usr/bin/bwrap && chmod +x /usr/bin/bwrap
+
 # Copy browser installation
 COPY --from=builder --chown=user:user \
     /tmp/tor-browser /opt/tor-browser
